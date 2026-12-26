@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070d1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ミニイカAI — デスクトップ＆スマホ常駐アシスタント</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+    :root {
+      --squid-primary: #00f0ff;
+      --squid-secondary: #8b5cf6;
+      --squid-accent: #ff3cac;
+      --squid-glow: rgba(0, 240, 255, 0.42);
+      --bg-deep: #050a15;
+      --bg-card: #0a1326;
+      --bg-panel: #0f1c36;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-deep);
+      color: #e6f4ff;
+      overflow-x: hidden;
+    }
+
+    .neon-card {
+      background-color: var(--bg-card);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      box-shadow: 0 10px 32px rgba(2, 6, 18, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .neon-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid rgba(139, 92, 246, 0.24);
+    }
+
+    .squid-float {
+      animation: squidBob 3.4s ease-in-out infinite;
+      transform-origin: center center;
+    }
+
+    .squid-speaking {
+      animation: squidSpeak 0.55s ease-in-out infinite alternate;
+    }
+
+    .squid-listening {
+      animation: squidListen 1.1s ease-in-out infinite;
+    }
+
+    @keyframes squidBob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-9px) rotate(1.5deg); }
+    }
+
+    @keyframes squidSpeak {
+      0% { transform: translateY(-2px) scale(1); }
+      100% { transform: translateY(-10px) scale(1.06); }
+    }
+
+    @keyframes squidListen {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .sonar-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 1.5px solid var(--squid-primary);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sonar-active .sonar-ring-1 {
+      animation: sonarExpand 1.8s ease-out infinite;
+    }
+
+    .sonar-active .sonar-ring-2 {
+      animation: sonarExpand 1.8s ease-out 0.6s infinite;
+    }
+
+    @keyframes sonarExpand {
+      0% { transform: scale(0.65); opacity: 0.75; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+
+    .tentacle-wave-1 {
+      animation: tentacleSwingA 2.3s ease-in-out infinite alternate;
+      transform-origin: 100px 132px;
+    }
+
+    .tentacle-wave-2 {
+      animation: tentacleSwingB 2.7s ease-in-out infinite alternate;
+      transform-origin: 100px 132px;
+    }
+
+    @keyframes tentacleSwingA {
+      0% { transform: rotate(-3.5deg); }
+      100% { transform: rotate(4deg); }
+    }
+
+    @keyframes tentacleSwingB {
+      0% { transform: rotate(3.5deg); }
+      100% { transform: rotate(-4deg); }
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(7, 13, 26, 0.6);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.28);
+      border-radius: 9999px;
+    }
+
+    .pill-btn {
+      transition: all 0.18s ease;
+    }
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-[#070d1a]/95 backdrop-blur-md border-b border-cyan-500/20 px-3 sm:px-5 py-2.5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-[#0d1b36] border border-cyan-400/40 flex items-center justify-center shadow-[0_0_12px_rgba(0,240,255,0.28)]">
+          <svg viewBox="0 0 64 64" class="w-5 h-5" aria-hidden="true">
+            <path d="M32 6 L48 26 C48 34 42 38 32 38 C22 38 16 34 16 26 Z" fill="none" stroke="var(--squid-primary)" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M22 38 C20 46 17 51 19 56 M28 38 C28 47 26 53 28 58 M36 38 C36 47 38 53 36 58 M42 38 C44 46 47 51 45 56" fill="none" stroke="var(--squid-primary)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="headerAssistantName" class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">ミニイカAI</h1>
+            <span id="brainModeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">標準頭脳</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">デスクトップ＆スマホ常駐・音声＆テキスト両対応アシスタント</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- View Switcher: Dashboard vs Resident Corner Mascot Preview -->
+        <button id="btnToggleResidentMode" type="button" class="pill-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1f3d] hover:bg-[#152a52] text-cyan-200 border border-cyan-400/30">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-300"></i>
+          <span id="residentModeBtnLabel">常駐マスコット表示</span>
+        </button>
+
+        <!-- Voice TTS Toggle -->
+        <button id="btnToggleVoiceOut" type="button" class="pill-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/40" title="アシスタントの音声読み上げ ON/OFF">
+          <i id="iconVoiceOut" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span id="labelVoiceOut" class="hidden sm:inline">声ON</span>
+        </button>
+
+        <!-- Settings Modal Open -->
+        <button id="btnOpenSettings" type="button" class="pill-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0f1c36] hover:bg-[#16284c] text-slate-200 border border-slate-600/50">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-violet-300"></i>
+          <span class="hidden sm:inline">設定・同期</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard View -->
+  <main id="dashboardView" class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Mini-Squid Mascot Stage & Voice Controls -->
+    <section class="lg:col-span-5 flex flex-col gap-3.5">
+      <div class="neon-card rounded-2xl p-4 relative overflow-hidden flex flex-col items-center justify-between min-h-[340px]">
+        <!-- Ambient Bioluminescent Canvas -->
+        <canvas id="squidStageCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Top Stage Status Row -->
+        <div class="relative z-10 w-full flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#060d1c]/90 border border-cyan-400/30">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f0ff]"></span>
+            <span id="statusLabel" class="text-xs font-semibold text-cyan-100">待機中・いつでもどうぞ</span>
+          </div>
+
+          <button id="btnSyncNow" type="button" class="pill-btn flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#060d1c]/90 hover:bg-[#102040] border border-violet-400/30 text-[11px] text-violet-200" title="クラウド同期を実行">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            <span id="syncStatusShort">ローカル保存</span>
+          </button>
+        </div>
+
+        <!-- Center Interactive Mini-Squid Mascot -->
+        <div id="squidMascotHitbox" class="relative z-10 my-3 w-44 h-44 flex items-center justify-center cursor-pointer select-none group" title="ミニイカをタップしてリアクション">
+          <div id="sonarContainer" class="absolute inset-0 flex items-center justify-center">
+            <div class="sonar-ring sonar-ring-1 w-32 h-32"></div>
+            <div class="sonar-ring sonar-ring-2 w-32 h-32"></div>
+          </div>
+
+          <!-- Sleek Cyber Deep-Sea Neon Mini-Squid SVG (Zero face/eyes, zero hearts) -->
+          <div id="squidAvatarWrap" class="squid-float relative w-36 h-36 flex items-center justify-center">
+            <svg id="mainSquidSvg" viewBox="0 0 200 210" class="w-full h-full drop-shadow-[0_0_18px_var(--squid-glow)]" aria-label="ミニイカAIマスコット">
+              <defs>
+                <linearGradient id="squidGradMain" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="var(--squid-primary)" />
+                  <stop offset="60%" stop-color="var(--squid-secondary)" />
+                  <stop offset="100%" stop-color="var(--squid-accent)" />
+                </linearGradient>
+                <linearGradient id="squidBodyFill" x1="50%" y1="0%" x2="50%" y2="100%">
+                  <stop offset="0%" stop-color="#0b1933" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#071022" stop-opacity="0.98" />
+                </linearGradient>
+              </defs>
+
+              <!-- Outer Fin & Diamond Mantle -->
+              <path d="M100 18 L154 74 C158 80 155 89 146 91 L136 93 C134 116 121 130 100 130 C79 130 66 116 64 93 L54 91 C45 89 42 80 46 74 Z"
+                    fill="url(#squidBodyFill)" stroke="url(#squidGradMain)" stroke-width="5.5" stroke-linejoin="round" />
+
+              <!-- Inner Bioluminescent Cyber Circuit Core -->
+              <path d="M100 34 L132 70 C124 76 114 78 100 78 C86 78 76 76 68 70 Z"
+                    fill="none" stroke="var(--squid-primary)" stroke-width="2.4" stroke-opacity="0.72" stroke-linejoin="round" />
+              <line x1="100" y1="42" x2="100" y2="115" stroke="var(--squid-primary)" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.8" />
+              <circle cx="100" cy="96" r="7" fill="var(--squid-primary)" fill-opacity="0.88" />
+              <circle cx="83" cy="108" r="3" fill="var(--squid-accent)" fill-opacity="0.85" />
+              <circle cx="117" cy="108" r="3" fill="var(--squid-accent)" fill-opacity="0.85" />
+
+              <!-- Animated Waving Tentacles Group A -->
+              <g class="tentacle-wave-1">
+                <path d="M74 128 C67 148 58 162 64 182" fill="none" stroke="url(#squidGradMain)" stroke-width="5" stroke-linecap="round" />
+                <path d="M92 130 C89 152 84 170 89 190" fill="none" stroke="var(--squid-primary)" stroke-width="5" stroke-linecap="round" />
+                <path d="M110 130 C112 152 117 170 112 190" fill="none" stroke="var(--squid-primary)" stroke-width="5" stroke-linecap="round" />
+              </g>
+
+              <!-- Animated Waving Tentacles Group B -->
+              <g class="tentacle-wave-2">
+                <path d="M82 129 C77 150 72 166 76 186" fill="none" stroke="var(--squid-secondary)" stroke-width="4.2" stroke-linecap="round" />
+                <path d="M101 131 C101 154 99 172 101 193" fill="none" stroke="url(#squidGradMain)" stroke-width="4.5" stroke-linecap="round" />
+                <path d="M126 128 C133 148 142 162 136 182" fill="none" stroke="url(#squidGradMain)" stroke-width="5" stroke-linecap="round" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Latest Speech Quick Bubble -->
+        <div class="relative z-10 w-full bg-[#070f20]/95 border border-cyan-400/25 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-cyan-50 leading-relaxed shadow-inner">
+          <div class="flex items-center justify-between text-[11px] text-cyan-300/80 mb-0.5 font-medium">
+            <span id="stageSpeakerTitle">ミニイカ</span>
+            <span id="voiceSupportHint" class="text-slate-400">音声・文字どちらもOK</span>
+          </div>
+          <p id="latestSquidLine" class="line-clamp-3">お疲れさま！PCでもスマホでも画面の隅に常駐するよ。下のマイクボタンで話しかけるか、文字でなんでも送ってね。</p>
+        </div>
+
+        <!-- Neon Color Theme Switcher Pills (1-click buttons, no native select) -->
+        <div class="relative z-10 w-full mt-3 flex items-center justify-between gap-1.5">
+          <span class="text-[11px] text-slate-400 font-medium">発光色:</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-theme="cyan" class="theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/60">シアン</button>
+            <button type="button" data-theme="magenta" class="theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0e1b33] text-pink-200 border border-pink-400/30">マゼンタ</button>
+            <button type="button" data-theme="violet" class="theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0e1b33] text-violet-200 border border-violet-400/30">バイオレット</button>
+            <button type="button" data-theme="gold" class="theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0e1b33] text-amber-200 border border-amber-400/30">ゴールド</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Voice Action Bar & Active Timer Card -->
+      <div class="neon-card rounded-2xl p-3.5 flex flex-col gap-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btnVoiceTalk" type="button" class="pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-slate-950 shadow-[0_0_18px_rgba(0,240,255,0.32)]">
+            <i id="iconMicMain" data-lucide="mic" class="w-4 h-4"></i>
+            <span id="labelMicMain">話しかける（音声）</span>
+          </button>
+
+          <button id="btnHandsFree" type="button" class="pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-xs bg-[#0f1d38] hover:bg-[#16294d] text-cyan-100 border border-cyan-400/30">
+            <i data-lucide="radio" class="w-4 h-4 text-cyan-300"></i>
+            <span id="labelHandsFree">連続聞き取り: OFF</span>
+          </button>
+        </div>
+
+        <!-- Active Quick Timer Box -->
+        <div class="bg-[#070e1d] border border-cyan-500/20 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="timer" class="w-4 h-4 text-cyan-300"></i>
+            <div>
+              <div class="text-[11px] text-slate-400">クイックタイマー（「3分タイマー」でも起動）</div>
+              <div id="timerReadout" class="text-base font-mono font-bold text-cyan-200">00:00</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-timer-min="3" class="quick-timer-btn pill-btn px-2 py-1 rounded-lg text-xs font-semibold bg-[#10203f] hover:bg-[#18305c] text-cyan-200 border border-cyan-400/25">3分</button>
+            <button type="button" data-timer-min="5" class="quick-timer-btn pill-btn px-2 py-1 rounded-lg text-xs font-semibold bg-[#10203f] hover:bg-[#18305c] text-cyan-200 border border-cyan-400/25">5分</button>
+            <button id="btnCancelTimer" type="button" class="pill-btn px-2 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-400/30 hidden">停止</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Tabbed Chat / Memos & ToDo / Setup Guide -->
+    <section class="lg:col-span-7 neon-card rounded-2xl flex flex-col overflow-hidden min-h-[500px]">
+      <!-- Tabs -->
+      <div class="flex items-center justify-between border-b border-cyan-500/20 bg-[#070f20] px-3 pt-2.5 gap-1">
+        <div class="flex items-center gap-1">
+          <button type="button" data-tab="chat" class="main-tab-btn px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-bold bg-[#0a1326] text-cyan-300 border-t border-x border-cyan-400/30">
+            文字＆音声チャット
+          </button>
+          <button type="button" data-tab="memo" class="main-tab-btn px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200">
+            同期メモ・ToDo <span id="memoCountBadge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-cyan-500/20 text-cyan-300">2</span>
+          </button>
+          <button type="button" data-tab="guide" class="main-tab-btn px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200">
+            PC・スマホ常駐手順
+          </button>
+        </div>
+
+        <button id="btnAskClearChat" type="button" class="pill-btn mb-1.5 px-2 py-1 rounded-lg text-[11px] text-slate-400 hover:text-rose-300 hover:bg-rose-500/10" title="会話履歴をリセット">
+          履歴整理
+        </button>
+      </div>
+
+      <!-- TAB 1: Chat View -->
+      <div id="tabPanelChat" class="flex-1 flex flex-col overflow-hidden">
+        <!-- Quick Prompt Chips -->
+        <div class="px-3 py-2 bg-[#081122] border-b border-slate-800/80 flex items-center gap-1.5 overflow-x-auto custom-scroll">
+          <span class="text-[11px] text-slate-400 shrink-0">すぐ試す:</span>
+          <button type="button" data-prompt="メモ：帰りにコーヒー豆を買う" class="quick-prompt-chip pill-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-[#10203d] hover:bg-[#172e57] text-cyan-200 border border-cyan-400/25">「メモ：コーヒー豆を買う」</button>
+          <button type="button" data-prompt="3分タイマーお願い" class="quick-prompt-chip pill-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-[#10203d] hover:bg-[#172e57] text-cyan-200 border border-cyan-400/25">「3分タイマーお願い」</button>
+          <button type="button" data-prompt="残っているメモとやることを教えて" class="quick-prompt-chip pill-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-[#10203d] hover:bg-[#172e57] text-cyan-200 border border-cyan-400/25">「残ってるメモ教えて」</button>
+          <button type="button" data-prompt="ちょっと息抜きに雑談しよう" class="quick-prompt-chip pill-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-[#10203d] hover:bg-[#172e57] text-cyan-200 border border-cyan-400/25">「雑談しよう」</button>
+        </div>
+
+        <!-- Messages Scroll Container -->
+        <div id="chatMessagesList" class="flex-1 p-3.5 overflow-y-auto custom-scroll space-y-3 max-h-[380px] lg:max-h-[420px]"></div>
+
+        <!-- Text + Voice Input Form -->
+        <form id="chatInputForm" class="p-3 bg-[#070e1c] border-t border-cyan-500/20 flex items-end gap-2">
+          <button id="btnInlineMic" type="button" class="pill-btn shrink-0 w-10 h-10 rounded-xl bg-[#10203f] hover:bg-[#18305e] border border-cyan-400/35 flex items-center justify-center text-cyan-300" title="声で入力する">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
+          <div class="flex-1 relative">
+            <textarea id="chatTextInput" rows="1" placeholder="文字で話しかける（Enterで送信 / Shift+Enterで改行）..." class="w-full rounded-xl bg-[#0c172e] border border-slate-700/80 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 resize-none max-h-28"></textarea>
+          </div>
+          <button type="button" id="btnSendText" class="pill-btn shrink-0 h-10 px-4 rounded-xl font-bold text-xs sm:text-sm bg-cyan-400 hover:bg-cyan-300 text-slate-950 flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.3)]">
+            <span>送信</span>
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 2: Synced Memos & ToDo -->
+      <div id="tabPanelMemo" class="hidden flex-1 flex flex-col p-4 overflow-y-auto custom-scroll gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-cyan-100">PC・スマホ共通メモ＆やることリスト</h2>
+            <p class="text-xs text-slate-400">チャットや声で「メモして：〇〇」と言うだけでも自動でここに追加されます。</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-memo-filter="all" class="memo-filter-btn pill-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50">すべて</button>
+            <button type="button" data-memo-filter="open" class="memo-filter-btn pill-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700">未完了</button>
+            <button type="button" data-memo-filter="done" class="memo-filter-btn pill-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700">完了済</button>
+          </div>
+        </div>
+
+        <form id="memoAddForm" class="flex items-center gap-2">
+          <input id="memoTextInput" type="text" placeholder="新しいメモややること..." class="flex-1 rounded-xl bg-[#0c172e] border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2 text-sm text-slate-100" />
+          <button type="submit" class="pill-btn px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs">追加</button>
+        </form>
+
+        <div id="memoItemsContainer" class="space-y-2 flex-1"></div>
+
+        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-400">JSONバックアップ・別端末への手動コピー</span>
+          <div class="flex items-center gap-2">
+            <button id="btnCopyBackupJson" type="button" class="pill-btn px-2.5 py-1.5 rounded-lg bg-[#10203f] hover:bg-[#172e59] text-cyan-200 border border-cyan-400/30">データをJSONコピー</button>
+            <button id="btnOpenImportModal" type="button" class="pill-btn px-2.5 py-1.5 rounded-lg bg-[#10203f] hover:bg-[#172e59] text-violet-200 border border-violet-400/30">JSON読み込み</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Desktop & Mobile Resident Setup Guide -->
+      <div id="tabPanelGuide" class="hidden flex-1 flex flex-col p-4 overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm leading-relaxed">
+        <div class="neon-panel rounded-xl p-3.5">
+          <div class="font-bold text-cyan-200 mb-1 flex items-center gap-1.5">
+            <i data-lucide="monitor" class="w-4 h-4 text-cyan-300"></i>
+            <span>1. Windowsデスクトップに常駐させる（2つの方法）</span>
+          </div>
+          <ul class="list-disc list-inside text-slate-300 space-y-1.5">
+            <li><strong class="text-cyan-100">透明ミニイカ常駐モード（同梱ZIPキット）</strong>：`start_ika_mascot.bat` をダブルクリックすると、画面の隅に半透明ネオンのミニイカだけがぷかぷか常駐します（フルスクリーンゲーム中は自動で隠れます）。イカをクリックするか `Ctrl+Shift+I` で吹き出し会話が開きます。</li>
+            <li><strong class="text-cyan-100">軽量ミニアプリ窓モード</strong>：`start_ika_mini_window.bat`（またはEdge/Chromeの「アプリとしてインストール」）で、ブラウザ枠なしの専用ミニウィンドウとしてサブモニターに常駐できます。</li>
+          </ul>
+        </div>
+
+        <div class="neon-panel rounded-xl p-3.5">
+          <div class="font-bold text-cyan-200 mb-1 flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-4 h-4 text-pink-300"></i>
+            <span>2. スマホ（Android / Galaxy等）に常駐させる</span>
+          </div>
+          <ul class="list-disc list-inside text-slate-300 space-y-1.5">
+            <li><strong class="text-cyan-100">ホーム画面アプリ化</strong>：GitHub Pages等に置いたURLをChromeで開き、「ホーム画面に追加（アプリをインストール）」で1タップ起動アプリになります。</li>
+            <li><strong class="text-cyan-100">他のアプリの上にミニアイコン常駐</strong>：Androidのマルチタスク画面からアプリアイコンをタップして<strong class="text-pink-200">「ポップアップ表示で開く」→ 最小化</strong>すると、他のアプリを開いている最中も画面端に小さなフローティングアイコンとして常駐し、いつでもタップで呼び出せます。</li>
+          </ul>
+        </div>
+
+        <div class="neon-panel rounded-xl p-3.5">
+          <div class="font-bold text-cyan-200 mb-1 flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-4 h-4 text-violet-300"></i>
+            <span>3. AI頭脳（Gemini API）とPC⇔スマホ記憶同期</span>
+          </div>
+          <p class="text-slate-300">右上の<strong class="text-cyan-100">「設定・同期」</strong>から無料のGemini APIキーを入れると、本格的なAI会話が有効になります。さらに同梱の `sync-worker` をCloudflare Workersに置けば、PCで話した履歴やメモがスマホ側にもリアルタイムで同期されます。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Resident Corner Mascot Simulator View (Shows exact desktop/mobile floating experience) -->
+  <section id="residentPreviewView" class="hidden flex-1 relative overflow-hidden bg-[#040812] min-h-[540px]">
+    <!-- Mock Desktop/Phone Wallpaper Grid -->
+    <div class="absolute inset-0 opacity-25 pointer-events-none" style="background-image: radial-gradient(rgba(0,240,255,0.22) 1px, transparent 1px); background-size: 28px 28px;"></div>
+
+    <div class="max-w-xl mx-auto pt-8 px-4 text-center pointer-events-none">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 mb-2">画面隅常駐プレビュー中</span>
+      <h2 class="text-base sm:text-lg font-bold text-slate-100">右下のミニイカをドラッグで移動・タップで吹き出し開閉できます</h2>
+      <p class="text-xs text-slate-400 mt-1">普段は小さなミニイカだけが待機し、呼んだ時だけコンパクトな会話枠が開きます。</p>
+    </div>
+
+    <!-- Floating Compact Chat Bubble HUD -->
+    <div id="floatingBubbleHud" class="fixed bottom-28 right-4 sm:right-7 z-40 w-[calc(100vw-2rem)] max-w-[350px] neon-card rounded-2xl overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.85)]">
+      <div class="px-3.5 py-2.5 bg-[#070f20] border-b border-cyan-400/25 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span id="floatingHudTitle" class="text-xs font-bold text-cyan-100">ミニイカAI（常駐モード）</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btnFloatingMic" type="button" class="pill-btn p-1.5 rounded-lg bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/30" title="音声で話しかける">
+            <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btnMinimizeBubble" type="button" class="pill-btn p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white" title="吹き出しをたたむ">
+            <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="floatingChatList" class="p-3 max-h-60 overflow-y-auto custom-scroll space-y-2 text-xs bg-[#091224]"></div>
+
+      <form id="floatingChatForm" class="p-2.5 bg-[#070e1c] border-t border-cyan-500/20 flex items-center gap-1.5">
+        <input id="floatingChatInput" type="text" placeholder="ひとこと送る..." class="flex-1 rounded-xl bg-[#0c1830] border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-2 text-xs text-slate-100" />
+        <button type="submit" class="pill-btn px-3 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs">送信</button>
+      </form>
+    </div>
+
+    <!-- Draggable / Tappable Floating Mini-Squid Button -->
+    <div id="floatingSquidDock" class="fixed bottom-5 right-5 z-50 select-none cursor-grab active:cursor-grabbing">
+      <button id="btnFloatingSquid" type="button" class="squid-float relative w-16 h-16 rounded-2xl bg-[#081226]/95 border-2 border-cyan-400/70 shadow-[0_0_24px_rgba(0,240,255,0.45)] flex items-center justify-center group" title="タップで会話枠を開閉 / ドラッグで移動">
+        <svg viewBox="0 0 200 210" class="w-12 h-12" aria-hidden="true">
+          <path d="M100 18 L154 74 C158 80 155 89 146 91 L136 93 C134 116 121 130 100 130 C79 130 66 116 64 93 L54 91 C45 89 42 80 46 74 Z"
+                fill="#0b1933" stroke="var(--squid-primary)" stroke-width="7" stroke-linejoin="round" />
+          <circle cx="100" cy="94" r="8" fill="var(--squid-primary)" />
+          <path d="M74 128 C68 150 61 165 66 184 M92 130 C90 154 86 171 90 188 M108 130 C110 154 114 171 110 188 M126 128 C132 150 139 165 134 184"
+                fill="none" stroke="var(--squid-primary)" stroke-width="6.5" stroke-linecap="round" />
+        </svg>
+        <span id="floatingUnreadDot" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-pink-500 border-2 border-[#081226]"></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Settings & Cloud Sync Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="neon-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scroll p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-3">
+        <h2 class="text-base font-bold text-cyan-100 flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-cyan-300"></i>
+          <span>ミニイカAIの設定・頭脳・同期</span>
+        </h2>
+        <button id="btnCloseSettings" type="button" class="pill-btn p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Name & Personality -->
+      <div class="space-y-2.5">
+        <label class="block text-xs font-semibold text-cyan-200">アシスタントの名前</label>
+        <input id="inputAssistantName" type="text" maxlength="20" class="w-full rounded-xl bg-[#0c172e] border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-2 text-sm text-slate-100" />
+
+        <label class="block text-xs font-semibold text-cyan-200 pt-1">性格・話し方プリセット</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-persona="buddy" class="persona-pill pill-btn py-2 px-2 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50">相棒（親しみ）</button>
+          <button type="button" data-persona="secretary" class="persona-pill pill-btn py-2 px-2 rounded-xl text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700">秘書（丁寧）</button>
+          <button type="button" data-persona="cyber" class="persona-pill pill-btn py-2 px-2 rounded-xl text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700">深海ナビ（知的）</button>
+        </div>
+      </div>
+
+      <!-- Voice Pitch & Speed -->
+      <div class="space-y-2 pt-1 border-t border-slate-800">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-cyan-200">声の高さ・話すスピード</span>
+          <button id="btnTestVoice" type="button" class="pill-btn px-2.5 py-1 rounded-lg text-xs bg-cyan-500/15 text-cyan-200 border border-cyan-400/35">声をテスト再生</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1"><span>高さ (Pitch)</span><span id="valVoicePitch">1.15</span></div>
+            <input id="rangeVoicePitch" type="range" min="0.7" max="1.6" step="0.05" value="1.15" class="w-full accent-cyan-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1"><span>速さ (Speed)</span><span id="valVoiceRate">1.05</span></div>
+            <input id="rangeVoiceRate" type="range" min="0.75" max="1.5" step="0.05" value="1.05" class="w-full accent-cyan-400" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Gemini API Key -->
+      <div class="space-y-2 pt-1 border-t border-slate-800">
+        <label class="block text-xs font-semibold text-cyan-200">Gemini APIキー（任意・設定すると本格AI会話に進化）</label>
+        <input id="inputGeminiKey" type="password" placeholder="AIza...（未入力でも内蔵コマンド＆デモ会話が動きます）" class="w-full rounded-xl bg-[#0c172e] border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-2 text-xs text-slate-100 font-mono" />
+        <p class="text-[11px] text-slate-400">キーはこの端末のブラウザ内にのみ保存され、Google公式のGemini API通信以外には送信されません。</p>
+      </div>
+
+      <!-- Optional Cloudflare Worker Sync -->
+      <div class="space-y-2 pt-1 border-t border-slate-800">
+        <label class="block text-xs font-semibold text-violet-200">PC⇔スマホ クラウド同期URL（任意・Cloudflare Workers）</label>
+        <input id="inputSyncUrl" type="url" placeholder="https://ika-ai-sync.example.workers.dev" class="w-full rounded-xl bg-[#0c172e] border border-slate-700 focus:border-violet-400 focus:outline-none px-3 py-2 text-xs text-slate-100 font-mono" />
+        <input id="inputSyncToken" type="password" placeholder="同期用の合言葉トークン（自分で決めたパスワード）" class="w-full rounded-xl bg-[#0c172e] border border-slate-700 focus:border-violet-400 focus:outline-none px-3 py-2 text-xs text-slate-100 font-mono" />
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-2">
+        <button id="btnSaveSettings" type="button" class="pill-btn px-5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs sm:text-sm">設定を保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON Import Modal -->
+  <div id="importJsonModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="neon-card rounded-2xl max-w-md w-full p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-cyan-100">バックアップJSONの読み込み</h3>
+        <button id="btnCloseImportModal" type="button" class="pill-btn p-1 rounded-lg bg-slate-800 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <textarea id="textareaImportJson" rows="5" placeholder='{"memos": [...], "messages": [...]}' class="w-full rounded-xl bg-[#0c172e] border border-slate-700 p-3 text-xs font-mono text-slate-100 focus:border-cyan-400 focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btnApplyImportJson" type="button" class="pill-btn px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs">読み込んで合算</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Chat Confirmation Modal (No browser confirm()) -->
+  <div id="clearConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="neon-card rounded-2xl max-w-sm w-full p-4 space-y-3">
+      <h3 class="text-sm font-bold text-cyan-100">会話履歴をリセットしますか？</h3>
+      <p class="text-xs text-slate-300">チャット履歴を初期状態に戻します（保存したメモ・ToDoは消えません）。</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelClearChat" type="button" class="pill-btn px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs">キャンセル</button>
+        <button id="btnConfirmClearChat" type="button" class="pill-btn px-3.5 py-1.5 rounded-xl bg-rose-500 text-white font-bold text-xs">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Neon Toast -->
+  <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#0b1933]/95 border border-cyan-400/50 text-xs font-semibold text-cyan-100 shadow-[0_8px_24px_rgba(0,0,0,0.7)]"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'mini_ika_ai_state_v1';
+
+      const THEMES = {
+        cyan: { primary: '#00f0ff', secondary: '#8b5cf6', accent: '#ff3cac', glow: 'rgba(0, 240, 255, 0.44)' },
+        magenta: { primary: '#ff3cac', secondary: '#8b5cf6', accent: '#00f0ff', glow: 'rgba(255, 60, 172, 0.44)' },
+        violet: { primary: '#a78bfa', secondary: '#00f0ff', accent: '#f472b6', glow: 'rgba(167, 139, 250, 0.44)' },
+        gold: { primary: '#ffd166', secondary: '#00f0ff', accent: '#ff6b6b', glow: 'rgba(255, 209, 102, 0.44)' }
+      };
+
+      const PERSONA_PROMPTS = {
+        buddy: 'あなたはユーザーのPCとスマホに常駐する頼もしいミニイカ型AI相棒です。親しみやすく簡潔でテンポの良い日本語で話し、絵文字は控えめに（ハート記号は絶対に使わず）返答してください。',
+        secretary: 'あなたはユーザーのPCとスマホに常駐する優秀で落ち着いたミニイカ型AI秘書です。丁寧かつ要点を押さえた簡潔な日本語でサポートし、ハート記号は絶対に使わないでください。',
+        cyber: 'あなたは深海ネオン空間からユーザーのPCとスマホを支援する知的なミニイカ型ナビゲーターAIです。クールで明晰かつ親切な日本語で簡潔に答え、ハート記号は絶対に使わないでください。'
+      };
+
+      const defaultState = {
+        assistantName: 'ミニイカ',
+        theme: 'cyan',
+        persona: 'buddy',
+        voiceOut: true,
+        voicePitch: 1.15,
+        voiceRate: 1.05,
+        geminiApiKey: '',
+        syncUrl: '',
+        syncToken: '',
+        residentMode: false,
+        bubbleOpen: true,
+        memoFilter: 'all',
+        memos: [
+          { id: 'm1', text: 'PCとスマホの両方でミニイカAIを試す', done: false, createdAt: '今日' },
+          { id: 'm2', text: 'マイクボタンか文字チャットでメモ追加テスト', done: false, createdAt: '今日' }
+        ],
+        messages: [
+          {
+            id: 'init-1',
+            role: 'assistant',
+            text: 'お疲れさま！ミニイカ型AIアシスタント、起動完了だよ。声で話しかけても、文字でチャットしてもすぐ反応するね。「メモ：〇〇」や「3分タイマー」も任せて！',
+            time: formatNowTime()
+          }
+        ]
+      };
+
+      let state = loadState();
+      let isListening = false;
+      let handsFreeMode = false;
+      let recognition = null;
+      let audioCtx = null;
+      let timerSecondsLeft = 0;
+      let timerIntervalId = null;
+      let toastTimeoutId = null;
+
+      function formatNowTime() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function sanitizeNoHeart(str) {
+        return String(str || '').replace(/[♥♡❤❥❣💓💗💖💘💝💞💟]/g, '✦');
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(defaultState));
+          const parsed = JSON.parse(raw);
+          return Object.assign({}, JSON.parse(JSON.stringify(defaultState)), parsed);
+        } catch (e) {
+          return JSON.parse(JSON.stringify(defaultState));
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.textContent = sanitizeNoHeart(msg);
+        el.classList.remove('hidden');
+        if (toastTimeoutId) clearTimeout(toastTimeoutId);
+        toastTimeoutId = setTimeout(function () {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      // Synthesized Deep-Sea Bioluminescent Chime (Web Audio API)
+      function playSquidTone(kind) {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (kind === 'listen') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          } else if (kind === 'reply') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(640, now);
+            osc.frequency.exponentialRampToValueAtTime(960, now + 0.11);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (kind === 'alarm') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(784, now);
+            osc.frequency.setValueAtTime(1046, now + 0.15);
+            osc.frequency.setValueAtTime(1318, now + 0.30);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.start(now);
+            osc.stop(now + 0.56);
+          }
+        } catch (e) {
+          // Audio blocked before gesture
+        }
+      }
+
+      function setSquidVisualState(mode, customText) {
+        const dot = document.getElementById('statusDot');
+        const label = document.getElementById('statusLabel');
+        const wrap = document.getElementById('squidAvatarWrap');
+        const sonar = document.getElementById('sonarContainer');
+
+        wrap.classList.remove('squid-float', 'squid-speaking', 'squid-listening');
+        sonar.classList.remove('sonar-active');
+
+        if (mode === 'listening') {
+          dot.className = 'w-2 h-2 rounded-full bg-pink-400 shadow-[0_0_10px_#ff3cac]';
+          label.textContent = customText || '聞き取り中...お話しください';
+          wrap.classList.add('squid-listening');
+          sonar.classList.add('sonar-active');
+        } else if (mode === 'thinking') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_10px_#ffd166]';
+          label.textContent = customText || '考え中...';
+          wrap.classList.add('squid-listening');
+          sonar.classList.add('sonar-active');
+        } else if (mode === 'speaking') {
+          dot.className = 'w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_10px_#00f0ff]';
+          label.textContent = customText || 'お話し中...';
+          wrap.classList.add('squid-speaking');
+          sonar.classList.add('sonar-active');
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f0ff]';
+          label.textContent = customText || '待機中・いつでもどうぞ';
+          wrap.classList.add('squid-float');
+        }
+      }
+
+      // Speech Synthesis (TTS)
+      function speakText(text, forceSpeak) {
+        const clean = sanitizeNoHeart(text);
+        if (!state.voiceOut && !forceSpeak) return;
+        if (!('speechSynthesis' in window)) {
+          if (forceSpeak) showToast('このブラウザ環境は音声読み上げに未対応です');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = 'ja-JP';
+          utter.pitch = Number(state.voicePitch) || 1.15;
+          utter.rate = Number(state.voiceRate) || 1.05;
+
+          const voices = window.speechSynthesis.getVoices() || [];
+          const jpVoice = voices.find(function (v) { return v.lang && v.lang.indexOf('ja') === 0; });
+          if (jpVoice) utter.voice = jpVoice;
+
+          utter.onstart = function () {
+            setSquidVisualState('speaking', state.assistantName + 'が返答中...');
+          };
+          utter.onend = function () {
+            setSquidVisualState(isListening ? 'listening' : 'idle');
+          };
+          utter.onerror = function () {
+            setSquidVisualState(isListening ? 'listening' : 'idle');
+          };
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          setSquidVisualState('idle');
+        }
+      }
+
+      // Speech Recognition (Voice Input)
+      function initSpeechRecognition() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const hintEl = document.getElementById('voiceSupportHint');
+        if (!SR) {
+          if (hintEl) hintEl.textContent = '文字チャット対応（音声入力はChrome/Edge推奨）';
+          return null;
+        }
+        const rec = new SR();
+        rec.lang = 'ja-JP';
+        rec.interimResults = true;
+        rec.continuous = false;
+
+        rec.onstart = function () {
+          isListening = true;
+          playSquidTone('listen');
+          setSquidVisualState('listening');
+          updateMicButtonsUI();
+        };
+
+        rec.onresult = function (event) {
+          let interim = '';
+          let finalTranscript = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const tr = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += tr;
+            } else {
+              interim += tr;
+            }
+          }
+          const inputEl = document.getElementById('chatTextInput');
+          if (interim && inputEl) {
+            inputEl.value = interim;
+          }
+          if (finalTranscript.trim()) {
+            if (inputEl) inputEl.value = '';
+            handleUserMessage(finalTranscript.trim());
+          }
+        };
+
+        rec.onerror = function (ev) {
+          isListening = false;
+          updateMicButtonsUI();
+          setSquidVisualState('idle');
+          if (ev && ev.error === 'not-allowed') {
+            handsFreeMode = false;
+            updateMicButtonsUI();
+            showToast('マイク権限がブロックされています。ブラウザ本体で開くと音声会話できます');
+          }
+        };
+
+        rec.onend = function () {
+          isListening = false;
+          updateMicButtonsUI();
+          if (handsFreeMode) {
+            setTimeout(function () {
+              if (handsFreeMode && !isListening) {
+                try { rec.start(); } catch (e) {}
+              }
+            }, 450);
+          } else {
+            setSquidVisualState('idle');
+          }
+        };
+
+        return rec;
+      }
+
+      function toggleVoiceListening() {
+        if (!recognition) {
+          recognition = initSpeechRecognition();
+        }
+        if (!recognition) {
+          showToast('このプレビュー枠では音声認識が使えないため、Chrome/Edgeで開いてお試しください');
+          document.getElementById('chatTextInput').focus();
+          return;
+        }
+        if (isListening) {
+          handsFreeMode = false;
+          try { recognition.stop(); } catch (e) {}
+          isListening = false;
+          setSquidVisualState('idle');
+          updateMicButtonsUI();
+        } else {
+          try {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            recognition.start();
+          } catch (e) {
+            showToast('マイク起動待機中です。もう一度タップしてください');
+          }
+        }
+      }
+
+      function updateMicButtonsUI() {
+        const labelMain = document.getElementById('labelMicMain');
+        const btnMain = document.getElementById('btnVoiceTalk');
+        const labelHF = document.getElementById('labelHandsFree');
+        const btnHF = document.getElementById('btnHandsFree');
+
+        if (isListening) {
+          labelMain.textContent = '聞き取り中...（タップで停止）';
+          btnMain.className = 'pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-[0_0_20px_rgba(255,60,172,0.5)]';
+        } else {
+          labelMain.textContent = '話しかける（音声）';
+          btnMain.className = 'pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-slate-950 shadow-[0_0_18px_rgba(0,240,255,0.32)]';
+        }
+
+        labelHF.textContent = handsFreeMode ? '連続聞き取り: ON' : '連続聞き取り: OFF';
+        btnHF.className = handsFreeMode
+          ? 'pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-xs bg-pink-500/20 text-pink-200 border border-pink-400/60'
+          : 'pill-btn col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-xs bg-[#0f1d38] hover:bg-[#16294d] text-cyan-100 border border-cyan-400/30';
+      }
+
+      // Quick Timer Logic
+      function startCountdownMinutes(mins) {
+        const totalSec = Math.max(1, Math.round(Number(mins) * 60));
+        timerSecondsLeft = totalSec;
+        if (timerIntervalId) clearInterval(timerIntervalId);
+        renderTimerUI();
+        document.getElementById('btnCancelTimer').classList.remove('hidden');
+
+        timerIntervalId = setInterval(function () {
+          timerSecondsLeft -= 1;
+          if (timerSecondsLeft <= 0) {
+            timerSecondsLeft = 0;
+            clearInterval(timerIntervalId);
+            timerIntervalId = null;
+            document.getElementById('btnCancelTimer').classList.add('hidden');
+            renderTimerUI();
+            playSquidTone('alarm');
+            const doneText = mins + '分のタイマーが終了したよ！お疲れさま！';
+            appendMessage('assistant', doneText);
+            speakText(doneText, false);
+            showToast(doneText);
+          } else {
+            renderTimerUI();
+          }
+        }, 1000);
+      }
+
+      function cancelCountdown() {
+        if (timerIntervalId) {
+          clearInterval(timerIntervalId);
+          timerIntervalId = null;
+        }
+        timerSecondsLeft = 0;
+        document.getElementById('btnCancelTimer').classList.add('hidden');
+        renderTimerUI();
+        showToast('タイマーを停止しました');
+      }
+
+      function renderTimerUI() {
+        const mm = String(Math.floor(timerSecondsLeft / 60)).padStart(2, '0');
+        const ss = String(timerSecondsLeft % 60).padStart(2, '0');
+        document.getElementById('timerReadout').textContent = mm + ':' + ss;
+      }
+
+      // Local Smart Assistant Brain (works with zero API key & handles commands immediately!)
+      function tryLocalActionOrReply(userText) {
+        const text = userText.trim();
+
+        // 1. Timer detection (e.g. "3分タイマー", "10分計って", "30秒タイマー")
+        const secMatch = text.match(/([0-9０-９]+)\s*秒.*(タイマー|計って|はかって|セット)/);
+        if (secMatch) {
+          const s = parseInt(toHalfWidthNum(secMatch[1]), 10);
+          if (s > 0 && s <= 7200) {
+            startCountdownMinutes(s / 60);
+            return { handled: true, reply: s + '秒のタイマーをスタートしたよ！時間になったら知らせるね。' };
+          }
+        }
+        const minMatch = text.match(/([0-9０-９]+)\s*分.*(タイマー|計って|はかって|セット|お願い)/);
+        if (minMatch) {
+          const m = parseInt(toHalfWidthNum(minMatch[1]), 10);
+          if (m > 0 && m <= 240) {
+            startCountdownMinutes(m);
+            return { handled: true, reply: m + '分のタイマーをセットしたよ！左のカウントダウンでいつでも確認できるよ。' };
+          }
+        }
+
+        // 2. Memo / ToDo addition (e.g. "メモ：〇〇", "〇〇ってメモして", "やること：〇〇")
+        const prefixMemo = text.match(/^(?:メモ|めも|やること|ToDo|TODO|タスク)[：:\s　]+(.+)$/i);
+        const suffixMemo = text.match(/^「?(.+?)」?(?:って|と|を)?(?:メモして|メモしといて|記録して|リストに入れて|追加して)$/);
+        const memoContent = prefixMemo ? prefixMemo[1].trim() : (suffixMemo ? suffixMemo[1].trim() : '');
+        if (memoContent) {
+          addMemoItem(memoContent);
+          return {
+            handled: true,
+            reply: '「' + memoContent + '」を同期メモに追加しておいたよ！PC・スマホどちらからでも確認できるね。'
+          };
+        }
+
+        // 3. List memos check
+        if (/(残って|今ある|現在の|保存した).*(メモ|やること|タスク|リスト)/.test(text) || text === 'メモ見せて' || text === 'メモ教えて') {
+          const openMemos = state.memos.filter(function (m) { return !m.done; });
+          if (openMemos.length === 0) {
+            return { handled: true, reply: 'いま未完了のメモやタスクは0件だよ！すっきり片付いてるね。' };
+          }
+          const summary = openMemos.map(function (m, idx) { return (idx + 1) + '. ' + m.text; }).join(' / ');
+          return {
+            handled: true,
+            reply: '未完了のメモは' + openMemos.length + '件あるよ！ → ' + summary
+          };
+        }
+
+        return { handled: false, reply: '' };
+      }
+
+      function toHalfWidthNum(s) {
+        return String(s).replace(/[０-９]/g, function (c) {
+          return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+        });
+      }
+
+      function buildFallbackLocalReply(userText) {
+        const now = new Date();
+        const t = userText.trim();
+        if (/(何時|いま何時|今日って何日|日付|曜日)/.test(t)) {
+          const days = ['日', '月', '火', '水', '木', '金', '土'];
+          return 'いまは ' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + days[now.getDay()] + '）の ' + formatNowTime() + ' だよ！';
+        }
+        if (/(こんにちは|こんばんは|おはよう|お疲れ|やあ|おーい)/.test(t)) {
+          if (state.persona === 'secretary') {
+            return 'お疲れさまです。デスクトップでもスマホでもすぐお応えできるよう待機しております。ご用件やメモはございますか？';
+          }
+          if (state.persona === 'cyber') {
+            return '深海リンク接続良好。音声・テキストどちらも受信可能です。次は何をサポートしようか？';
+          }
+          return 'お疲れさま！いつでも画面の隅でスタンバイしてるよ。メモでもタイマーでも雑談でも気軽に振ってね！';
+        }
+        if (/(雑談|暇|疲れた|眠い|休憩)/.test(t)) {
+          return 'ひと息つこう！温かい飲み物でも飲んで肩の力を抜いてね。何か思いついたことがあれば「メモ：〇〇」って言ってくれれば覚えておくよ。（設定からGemini APIキーを入れると、もっと自由になんでも雑談・相談できるようになるよ！）';
+        }
+        return '「' + t + '」だね、了解！いまは内蔵の標準頭脳モードで動いているよ。右上の「設定・同期」からGemini APIキー（無料枠OK）または同期Worker URLを設定すると、調べものや自由なAI会話もフルで答えられるようになるよ！';
+      }
+
+      async function queryAssistantBrain(userText) {
+        const localCheck = tryLocalActionOrReply(userText);
+        if (localCheck.handled) {
+          syncToCloudIfConfigured();
+          return localCheck.reply;
+        }
+
+        // Priority 1: Cloud Sync Worker Chat Proxy (if configured with https://)
+        if (state.syncUrl && state.syncUrl.indexOf('https://') === 0 && !state.geminiApiKey) {
+          try {
+            const resp = await fetch(state.syncUrl.replace(/\/$/, '') + '/chat', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Sync-Token': state.syncToken || ''
+              },
+              body: JSON.stringify({
+                message: userText,
+                assistantName: state.assistantName,
+                personaPrompt: PERSONA_PROMPTS[state.persona] || PERSONA_PROMPTS.buddy,
+                history: state.messages.slice(-8),
+                memos: state.memos.filter(function (m) { return !m.done; })
+              })
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              if (data && data.reply) return sanitizeNoHeart(data.reply);
+            }
+          } catch (e) {
+            // Fall through to Gemini key or local brain
+          }
+        }
+
+        // Priority 2: Direct Gemini API (https://generativelanguage.googleapis.com)
+        if (state.geminiApiKey && state.geminiApiKey.trim()) {
+          try {
+            const openMemosText = state.memos
+              .filter(function (m) { return !m.done; })
+              .map(function (m) { return '- ' + m.text; })
+              .join('\n') || '（なし）';
+
+            const sysText = (PERSONA_PROMPTS[state.persona] || PERSONA_PROMPTS.buddy) +
+              '\nあなたの名前は「' + state.assistantName + '」です。返答は読み上げても聞きやすいよう2〜4文程度で簡潔に答えてください。\n現在のユーザーの未完了メモ:\n' + openMemosText;
+
+            const recentContents = state.messages.slice(-8).map(function (m) {
+              return {
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.text }]
+              };
+            });
+            recentContents.push({ role: 'user', parts: [{ text: userText }] });
+
+            const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(state.geminiApiKey.trim());
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: sysText }] },
+                contents: recentContents,
+                generationConfig: { temperature: 0.7, maxOutputTokens: 350 }
+              })
+            });
+
+            if (!res.ok) {
+              return 'Gemini APIへの接続でエラーが返ってきたよ（キーの設定を確認してみてね）。メモ追加やタイマーはそのまま使えるよ！';
+            }
+            const json = await res.json();
+            const candidate = json && json.candidates && json.candidates[0] &&
+              json.candidates[0].content && json.candidates[0].content.parts &&
+              json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+            if (candidate) {
+              return sanitizeNoHeart(candidate.trim());
+            }
+          } catch (err) {
+            return '通信に失敗しちゃった。電波やAPIキー設定を確認してみてね！';
+          }
+        }
+
+        // Priority 3: Built-in zero-config brain
+        return buildFallbackLocalReply(userText);
+      }
+
+      async function handleUserMessage(rawText) {
+        const cleanUser = sanitizeNoHeart(rawText).trim();
+        if (!cleanUser) return;
+
+        appendMessage('user', cleanUser);
+        setSquidVisualState('thinking');
+
+        const reply = await queryAssistantBrain(cleanUser);
+        playSquidTone('reply');
+        appendMessage('assistant', reply);
+        setSquidVisualState('idle');
+        speakText(reply, false);
+        syncToCloudIfConfigured();
+      }
+
+      function appendMessage(role, text) {
+        const msg = {
+          id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          role: role,
+          text: sanitizeNoHeart(text),
+          time: formatNowTime()
+        };
+        state.messages.push(msg);
+        if (state.messages.length > 60) {
+          state.messages = state.messages.slice(-60);
+        }
+        saveState();
+        renderMessages();
+
+        if (role === 'assistant') {
+          document.getElementById('latestSquidLine').textContent = msg.text;
+          if (state.residentMode && !state.bubbleOpen) {
+            document.getElementById('floatingUnreadDot').classList.remove('hidden');
+          }
+        }
+      }
+
+      function renderMessages() {
+        const listEl = document.getElementById('chatMessagesList');
+        const floatListEl = document.getElementById('floatingChatList');
+        listEl.innerHTML = '';
+        floatListEl.innerHTML = '';
+
+        state.messages.forEach(function (m) {
+          const isUser = m.role === 'user';
+
+          // Main Dashboard Bubble
+          const row = document.createElement('div');
+          row.className = 'flex flex-col ' + (isUser ? 'items-end' : 'items-start');
+
+          const meta = document.createElement('div');
+          meta.className = 'text-[10px] text-slate-400 mb-1 px-1';
+          meta.textContent = (isUser ? 'あなた' : state.assistantName) + ' ・ ' + m.time;
+
+          const bubble = document.createElement('div');
+          bubble.className = isUser
+            ? 'max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs sm:text-sm bg-cyan-500/20 border border-cyan-400/40 text-cyan-50 whitespace-pre-wrap leading-relaxed'
+            : 'max-w-[88%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-xs sm:text-sm bg-[#0f1d38] border border-violet-400/30 text-slate-100 whitespace-pre-wrap leading-relaxed';
+          bubble.textContent = m.text;
+
+          row.appendChild(meta);
+          row.appendChild(bubble);
+
+          if (!isUser) {
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2 mt-1 px-1';
+
+            const btnSpeak = document.createElement('button');
+            btnSpeak.type = 'button';
+            btnSpeak.className = 'text-[11px] text-cyan-300/80 hover:text-cyan-200';
+            btnSpeak.textContent = '読み上げ';
+            btnSpeak.addEventListener('click', function () {
+              speakText(m.text, true);
+            });
+
+            const btnCopy = document.createElement('button');
+            btnCopy.type = 'button';
+            btnCopy.className = 'text-[11px] text-slate-400 hover:text-slate-200';
+            btnCopy.textContent = 'コピー';
+            btnCopy.addEventListener('click', function () {
+              copyTextSafe(m.text);
+              showToast('返答をコピーしました');
+            });
+
+            actions.appendChild(btnSpeak);
+            actions.appendChild(btnCopy);
+            row.appendChild(actions);
+          }
+
+          listEl.appendChild(row);
+
+          // Floating Compact Bubble entry
+          const fRow = document.createElement('div');
+          fRow.className = 'flex ' + (isUser ? 'justify-end' : 'justify-start');
+          const fBub = document.createElement('div');
+          fBub.className = isUser
+            ? 'max-w-[85%] rounded-xl px-2.5 py-1.5 bg-cyan-500/25 border border-cyan-400/40 text-cyan-50 whitespace-pre-wrap'
+            : 'max-w-[88%] rounded-xl px-2.5 py-1.5 bg-[#10203f] border border-violet-400/30 text-slate-100 whitespace-pre-wrap';
+          fBub.textContent = m.text;
+          fRow.appendChild(fBub);
+          floatListEl.appendChild(fRow);
+        });
+
+        listEl.scrollTop = listEl.scrollHeight;
+        floatListEl.scrollTop = floatListEl.scrollHeight;
+      }
+
+      // Memo & ToDo Management
+      function addMemoItem(text) {
+        const clean = sanitizeNoHeart(text).trim();
+        if (!clean) return;
+        state.memos.unshift({
+          id: 'memo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          text: clean,
+          done: false,
+          createdAt: formatNowTime()
+        });
+        saveState();
+        renderMemos();
+      }
+
+      function renderMemos() {
+        const container = document.getElementById('memoItemsContainer');
+        const badge = document.getElementById('memoCountBadge');
+        const openCount = state.memos.filter(function (m) { return !m.done; }).length;
+        badge.textContent = String(openCount);
+
+        container.innerHTML = '';
+        const filtered = state.memos.filter(function (m) {
+          if (state.memoFilter === 'open') return !m.done;
+          if (state.memoFilter === 'done') return m.done;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-center py-8 text-xs text-slate-400 bg-[#081122] rounded-xl border border-slate-800';
+          empty.textContent = '該当するメモはありません。チャットで「メモ：〇〇」と話しかけても追加できます！';
+          container.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach(function (item) {
+          const card = document.createElement('div');
+          card.className = 'flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#0c172e] border border-cyan-500/20';
+
+          const left = document.createElement('button');
+          left.type = 'button';
+          left.className = 'flex items-center gap-2.5 flex-1 text-left';
+          left.addEventListener('click', function () {
+            item.done = !item.done;
+            saveState();
+            renderMemos();
+            syncToCloudIfConfigured();
+          });
+
+          const check = document.createElement('span');
+          check.className = item.done
+            ? 'w-5 h-5 rounded-md bg-cyan-400 text-slate-950 flex items-center justify-center font-bold text-xs shrink-0'
+            : 'w-5 h-5 rounded-md border border-cyan-400/50 bg-[#071022] shrink-0';
+          check.textContent = item.done ? '✓' : '';
+
+          const txt = document.createElement('span');
+          txt.className = 'text-xs sm:text-sm ' + (item.done ? 'line-through text-slate-500' : 'text-slate-100');
+          txt.textContent = item.text;
+
+          left.appendChild(check);
+          left.appendChild(txt);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2 py-1 rounded-lg text-[11px] text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 shrink-0';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', function () {
+            state.memos = state.memos.filter(function (x) { return x.id !== item.id; });
+            saveState();
+            renderMemos();
+            syncToCloudIfConfigured();
+          });
+
+          card.appendChild(left);
+          card.appendChild(delBtn);
+          container.appendChild(card);
+        });
+      }
+
+      // Optional Cloud Sync (HTTPS Cloudflare Worker)
+      async function syncToCloudIfConfigured(manualTrigger) {
+        const badge = document.getElementById('syncStatusShort');
+        if (!state.syncUrl || state.syncUrl.indexOf('https://') !== 0) {
+          badge.textContent = 'ローカル保存';
+          if (manualTrigger) {
+            showToast('設定画面でクラウド同期URL（https://...）を登録するとPC⇔スマホ自動同期が使えます');
+          }
+          return;
+        }
+        try {
+          badge.textContent = '同期中...';
+          const baseUrl = state.syncUrl.replace(/\/$/, '');
+          const res = await fetch(baseUrl + '/sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Sync-Token': state.syncToken || ''
+            },
+            body: JSON.stringify({
+              assistantName: state.assistantName,
+              theme: state.theme,
+              persona: state.persona,
+              memos: state.memos,
+              messages: state.messages.slice(-40),
+              updatedAt: Date.now()
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.memos)) {
+              state.memos = data.memos;
+              renderMemos();
+            }
+            badge.textContent = 'クラウド同期済';
+            if (manualTrigger) showToast('クラウド同期が完了しました！');
+          } else {
+            badge.textContent = '同期エラー';
+            if (manualTrigger) showToast('同期サーバーからエラーが返されました');
+          }
+        } catch (e) {
+          badge.textContent = 'オフライン保存';
+          if (manualTrigger) showToast('同期URLへ接続できませんでした');
+        }
+      }
+
+      function copyTextSafe(str) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(str).catch(function () {
+            fallbackExecCopy(str);
+          });
+        } else {
+          fallbackExecCopy(str);
+        }
+      }
+
+      function fallbackExecCopy(str) {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function applyThemeAndHeaderUI() {
+        const t = THEMES[state.theme] || THEMES.cyan;
+        document.documentElement.style.setProperty('--squid-primary', t.primary);
+        document.documentElement.style.setProperty('--squid-secondary', t.secondary);
+        document.documentElement.style.setProperty('--squid-accent', t.accent);
+        document.documentElement.style.setProperty('--squid-glow', t.glow);
+
+        document.querySelectorAll('.theme-pill').forEach(function (btn) {
+          const active = btn.getAttribute('data-theme') === state.theme;
+          btn.className = active
+            ? 'theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/25 text-white border border-cyan-300'
+            : 'theme-pill pill-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0e1b33] text-slate-300 border border-slate-700';
+        });
+
+        document.getElementById('headerAssistantName').textContent = state.assistantName + ' AI';
+        document.getElementById('stageSpeakerTitle').textContent = state.assistantName;
+        document.getElementById('floatingHudTitle').textContent = state.assistantName + '（常駐モード）';
+
+        const brainBadge = document.getElementById('brainModeBadge');
+        if (state.geminiApiKey && state.geminiApiKey.trim()) {
+          brainBadge.textContent = 'Gemini AI接続中';
+          brainBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        } else if (state.syncUrl && state.syncUrl.indexOf('https://') === 0) {
+          brainBadge.textContent = 'クラウド連携';
+          brainBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/40';
+        } else {
+          brainBadge.textContent = '標準頭脳';
+          brainBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30';
+        }
+
+        const btnVoice = document.getElementById('btnToggleVoiceOut');
+        const lblVoice = document.getElementById('labelVoiceOut');
+        if (state.voiceOut) {
+          lblVoice.textContent = '声ON';
+          btnVoice.className = 'pill-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/40';
+        } else {
+          lblVoice.textContent = '消音';
+          btnVoice.className = 'pill-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 text-slate-400 border border-slate-700';
+        }
+
+        // Resident mode view toggle
+        const dash = document.getElementById('dashboardView');
+        const resView = document.getElementById('residentPreviewView');
+        const resLabel = document.getElementById('residentModeBtnLabel');
+        if (state.residentMode) {
+          dash.classList.add('hidden');
+          resView.classList.remove('hidden');
+          resLabel.textContent = 'フル画面に戻す';
+        } else {
+          dash.classList.remove('hidden');
+          resView.classList.add('hidden');
+          resLabel.textContent = '常駐マスコット表示';
+        }
+
+        const hud = document.getElementById('floatingBubbleHud');
+        if (state.bubbleOpen) {
+          hud.classList.remove('hidden');
+        } else {
+          hud.classList.add('hidden');
+        }
+      }
+
+      // Ambient Deep-Sea Particle Canvas
+      function initAmbientParticles() {
+        const canvas = document.getElementById('squidStageCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() {
+          const rect = canvas.parentElement.getBoundingClientRect();
+          canvas.width = Math.max(240, Math.floor(rect.width));
+          canvas.height = Math.max(240, Math.floor(rect.height));
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        for (let i = 0; i < 22; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: 1.2 + Math.random() * 2.2,
+            vy: -0.25 - Math.random() * 0.45,
+            vx: (Math.random() - 0.5) * 0.3,
+            a: 0.2 + Math.random() * 0.55
+          });
+        }
+
+        function step() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const col = (THEMES[state.theme] || THEMES.cyan).primary;
+          particles.forEach(function (p) {
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.y < -6) {
+              p.y = canvas.height + 6;
+              p.x = Math.random() * canvas.width;
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.globalAlpha = p.a;
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+          requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      // Draggable Floating Mini-Squid in Resident Preview Mode
+      function initFloatingDrag() {
+        const dock = document.getElementById('floatingSquidDock');
+        const btn = document.getElementById('btnFloatingSquid');
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        let startY = 0;
+        let origRight = 20;
+        let origBottom = 20;
+
+        function onDown(clientX, clientY) {
+          dragging = true;
+          moved = false;
+          startX = clientX;
+          startY = clientY;
+          const rect = dock.getBoundingClientRect();
+          origRight = window.innerWidth - rect.right;
+          origBottom = window.innerHeight - rect.bottom;
+        }
+
+        function onMove(clientX, clientY) {
+          if (!dragging) return;
+          const dx = clientX - startX;
+          const dy = clientY - startY;
+          if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+          if (!moved) return;
+          const nextRight = Math.min(window.innerWidth - 76, Math.max(8, origRight - dx));
+          const nextBottom = Math.min(window.innerHeight - 120, Math.max(8, origBottom - dy));
+          dock.style.right = nextRight + 'px';
+          dock.style.bottom = nextBottom + 'px';
+        }
+
+        function onUp() {
+          dragging = false;
+        }
+
+        dock.addEventListener('mousedown', function (e) { onDown(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', function (e) { onMove(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', onUp);
+
+        dock.addEventListener('touchstart', function (e) {
+          if (e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchmove', function (e) {
+          if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchend', onUp);
+
+        btn.addEventListener('click', function () {
+          if (moved) return;
+          state.bubbleOpen = !state.bubbleOpen;
+          if (state.bubbleOpen) {
+            document.getElementById('floatingUnreadDot').classList.add('hidden');
+          }
+          playSquidTone('reply');
+          saveState();
+          applyThemeAndHeaderUI();
+        });
+      }
+
+      // Wire All Event Listeners
+      function wireEvents() {
+        // View Toggle
+        document.getElementById('btnToggleResidentMode').addEventListener('click', function () {
+          state.residentMode = !state.residentMode;
+          saveState();
+          applyThemeAndHeaderUI();
+        });
+
+        // Voice Output Toggle
+        document.getElementById('btnToggleVoiceOut').addEventListener('click', function () {
+          state.voiceOut = !state.voiceOut;
+          if (!state.voiceOut && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+          saveState();
+          applyThemeAndHeaderUI();
+          showToast(state.voiceOut ? '音声読み上げをONにしました' : '消音（文字のみモード）にしました');
+        });
+
+        // Mascot Tap Reaction
+        document.getElementById('squidMascotHitbox').addEventListener('click', function () {
+          playSquidTone('reply');
+          const lines = [
+            'ぷかぷか待機中！何かメモしておくことある？',
+            '声でも文字でもどっちでもバッチリ聞こえてるよ！',
+            'タイマーでも調べものでもいつでも呼んでね！'
+          ];
+          const pick = lines[Math.floor(Math.random() * lines.length)];
+          document.getElementById('latestSquidLine').textContent = pick;
+          speakText(pick, false);
+        });
+
+        // Theme Pills
+        document.querySelectorAll('.theme-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.theme = btn.getAttribute('data-theme') || 'cyan';
+            saveState();
+            applyThemeAndHeaderUI();
+          });
+        });
+
+        // Voice Talk Buttons
+        document.getElementById('btnVoiceTalk').addEventListener('click', toggleVoiceListening);
+        document.getElementById('btnInlineMic').addEventListener('click', toggleVoiceListening);
+        document.getElementById('btnFloatingMic').addEventListener('click', toggleVoiceListening);
+
+        document.getElementById('btnHandsFree').addEventListener('click', function () {
+          handsFreeMode = !handsFreeMode;
+          updateMicButtonsUI();
+          if (handsFreeMode && !isListening) {
+            toggleVoiceListening();
+          } else if (!handsFreeMode && isListening && recognition) {
+            try { recognition.stop(); } catch (e) {}
+          }
+        });
+
+        // Quick Timer Buttons
+        document.querySelectorAll('.quick-timer-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const mins = Number(btn.getAttribute('data-timer-min') || 3);
+            startCountdownMinutes(mins);
+            showToast(mins + '分タイマーを開始しました');
+          });
+        });
+        document.getElementById('btnCancelTimer').addEventListener('click', cancelCountdown);
+
+        // Tabs
+        document.querySelectorAll('.main-tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const target = btn.getAttribute('data-tab');
+            document.querySelectorAll('.main-tab-btn').forEach(function (b) {
+              const active = b.getAttribute('data-tab') === target;
+              b.className = active
+                ? 'main-tab-btn px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-bold bg-[#0a1326] text-cyan-300 border-t border-x border-cyan-400/30'
+                : 'main-tab-btn px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200';
+            });
+            document.getElementById('tabPanelChat').classList.toggle('hidden', target !== 'chat');
+            document.getElementById('tabPanelMemo').classList.toggle('hidden', target !== 'memo');
+            document.getElementById('tabPanelGuide').classList.toggle('hidden', target !== 'guide');
+          });
+        });
+
+        // Quick Prompt Chips
+        document.querySelectorAll('.quick-prompt-chip').forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            const p = chip.getAttribute('data-prompt');
+            if (p) handleUserMessage(p);
+          });
+        });
+
+        // Main Chat Submit
+        function submitMainChat() {
+          const input = document.getElementById('chatTextInput');
+          const val = input.value.trim();
+          if (!val) return;
+          input.value = '';
+          handleUserMessage(val);
+        }
+
+        document.getElementById('btnSendText').addEventListener('click', submitMainChat);
+        document.getElementById('chatInputForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          submitMainChat();
+        });
+        document.getElementById('chatTextInput').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitMainChat();
+          }
+        });
+
+        // Floating HUD Chat Submit & Minimize
+        document.getElementById('floatingChatForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const inp = document.getElementById('floatingChatInput');
+          const val = inp.value.trim();
+          if (!val) return;
+          inp.value = '';
+          handleUserMessage(val);
+        });
+        document.getElementById('btnMinimizeBubble').addEventListener('click', function () {
+          state.bubbleOpen = false;
+          saveState();
+          applyThemeAndHeaderUI();
+        });
+
+        // Memo Form & Filters
+        document.getElementById('memoAddForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const inp = document.getElementById('memoTextInput');
+          if (!inp.value.trim()) return;
+          addMemoItem(inp.value.trim());
+          inp.value = '';
+          syncToCloudIfConfigured();
+          showToast('メモを追加しました');
+        });
+
+        document.querySelectorAll('.memo-filter-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.memoFilter = btn.getAttribute('data-memo-filter') || 'all';
+            document.querySelectorAll('.memo-filter-btn').forEach(function (b) {
+              const active = b.getAttribute('data-memo-filter') === state.memoFilter;
+              b.className = active
+                ? 'memo-filter-btn pill-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
+                : 'memo-filter-btn pill-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700';
+            });
+            renderMemos();
+          });
+        });
+
+        // Backup JSON Copy / Import
+        document.getElementById('btnCopyBackupJson').addEventListener('click', function () {
+          const payload = JSON.stringify({ memos: state.memos, messages: state.messages }, null, 2);
+          copyTextSafe(payload);
+          showToast('バックアップJSONをクリップボードにコピーしました');
+        });
+
+        document.getElementById('btnOpenImportModal').addEventListener('click', function () {
+          document.getElementById('importJsonModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCloseImportModal').addEventListener('click', function () {
+          document.getElementById('importJsonModal').classList.add('hidden');
+        });
+        document.getElementById('btnApplyImportJson').addEventListener('click', function () {
+          const raw = document.getElementById('textareaImportJson').value.trim();
+          if (!raw) return;
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.memos)) {
+              const existingIds = new Set(state.memos.map(function (m) { return m.id; }));
+              parsed.memos.forEach(function (m) {
+                if (m && m.text && !existingIds.has(m.id)) {
+                  state.memos.push({
+                    id: m.id || ('imp-' + Date.now()),
+                    text: sanitizeNoHeart(m.text),
+                    done: Boolean(m.done),
+                    createdAt: m.createdAt || '読込'
+                  });
+                }
+              });
+            }
+            saveState();
+            renderMemos();
+            document.getElementById('importJsonModal').classList.add('hidden');
+            showToast('JSONデータを合算しました！');
+          } catch (err) {
+            showToast('JSONの形式が正しくありません');
+          }
+        });
+
+        // Clear Chat Modal
+        document.getElementById('btnAskClearChat').addEventListener('click', function () {
+          document.getElementById('clearConfirmModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCancelClearChat').addEventListener('click', function () {
+          document.getElementById('clearConfirmModal').classList.add('hidden');
+        });
+        document.getElementById('btnConfirmClearChat').addEventListener('click', function () {
+          state.messages = [
+            {
+              id: 'reset-' + Date.now(),
+              role: 'assistant',
+              text: '会話履歴をすっきりリセットしたよ！保存したメモはそのまま残っているから安心してね。',
+              time: formatNowTime()
+            }
+          ];
+          saveState();
+          renderMessages();
+          document.getElementById('clearConfirmModal').classList.add('hidden');
+          showToast('会話履歴をリセットしました');
+        });
+
+        // Settings Modal
+        document.getElementById('btnOpenSettings').addEventListener('click', function () {
+          document.getElementById('inputAssistantName').value = state.assistantName;
+          document.getElementById('rangeVoicePitch').value = state.voicePitch;
+          document.getElementById('valVoicePitch').textContent = state.voicePitch;
+          document.getElementById('rangeVoiceRate').value = state.voiceRate;
+          document.getElementById('valVoiceRate').textContent = state.voiceRate;
+          document.getElementById('inputGeminiKey').value = state.geminiApiKey || '';
+          document.getElementById('inputSyncUrl').value = state.syncUrl || '';
+          document.getElementById('inputSyncToken').value = state.syncToken || '';
+          updatePersonaPillsUI(state.persona);
+          document.getElementById('settingsModal').classList.remove('hidden');
+        });
+
+        document.getElementById('btnCloseSettings').addEventListener('click', function () {
+          document.getElementById('settingsModal').classList.add('hidden');
+        });
+
+        let tempPersona = state.persona;
+        function updatePersonaPillsUI(p) {
+          tempPersona = p;
+          document.querySelectorAll('.persona-pill').forEach(function (b) {
+            const active = b.getAttribute('data-persona') === p;
+            b.className = active
+              ? 'persona-pill pill-btn py-2 px-2 rounded-xl text-xs font-bold bg-cyan-500/25 text-cyan-100 border border-cyan-400'
+              : 'persona-pill pill-btn py-2 px-2 rounded-xl text-xs font-semibold bg-[#0f1d38] text-slate-300 border border-slate-700';
+          });
+        }
+
+        document.querySelectorAll('.persona-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            updatePersonaPillsUI(btn.getAttribute('data-persona') || 'buddy');
+          });
+        });
+
+        document.getElementById('rangeVoicePitch').addEventListener('input', function (e) {
+          document.getElementById('valVoicePitch').textContent = e.target.value;
+        });
+        document.getElementById('rangeVoiceRate').addEventListener('input', function (e) {
+          document.getElementById('valVoiceRate').textContent = e.target.value;
+        });
+
+        document.getElementById('btnTestVoice').addEventListener('click', function () {
+          state.voicePitch = Number(document.getElementById('rangeVoicePitch').value) || 1.15;
+          state.voiceRate = Number(document.getElementById('rangeVoiceRate').value) || 1.05;
+          speakText('こんにちは！' + (document.getElementById('inputAssistantName').value || 'ミニイカ') + 'だよ。声の調子はどうかな？', true);
+        });
+
+        document.getElementById('btnSaveSettings').addEventListener('click', function () {
+          state.assistantName = sanitizeNoHeart(document.getElementById('inputAssistantName').value.trim()) || 'ミニイカ';
+          state.persona = tempPersona;
+          state.voicePitch = Number(document.getElementById('rangeVoicePitch').value) || 1.15;
+          state.voiceRate = Number(document.getElementById('rangeVoiceRate').value) || 1.05;
+          state.geminiApiKey = document.getElementById('inputGeminiKey').value.trim();
+
+          const rawUrl = document.getElementById('inputSyncUrl').value.trim();
+          if (rawUrl && rawUrl.indexOf('https://') !== 0) {
+            showToast('同期URLは https:// から始まるアドレスを入力してください');
+            return;
+          }
+          state.syncUrl = rawUrl;
+          state.syncToken = document.getElementById('inputSyncToken').value.trim();
+
+          saveState();
+          applyThemeAndHeaderUI();
+          renderMessages();
+          document.getElementById('settingsModal').classList.add('hidden');
+          showToast('設定を保存しました！');
+          syncToCloudIfConfigured();
+        });
+
+        // Manual Sync Button
+        document.getElementById('btnSyncNow').addEventListener('click', function () {
+          syncToCloudIfConfigured(true);
+        });
+      }
+
+      // Initialize App
+      window.addEventListener('DOMContentLoaded', function () {
+        if (window.lucide && window.lucide.createIcons) {
+          window.lucide.createIcons();
+        }
+        applyThemeAndHeaderUI();
+        renderMessages();
+        renderMemos();
+        renderTimerUI();
+        wireEvents();
+        initAmbientParticles();
+        initFloatingDrag();
+      });
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
