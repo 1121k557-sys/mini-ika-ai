@@ -1006,7 +1006,69 @@
         return '「' + t + '」だね、了解！いまは内蔵の標準頭脳モードで動いているよ。右上の「設定・同期」からGemini APIキー（無料枠OK）または同期Worker URLを設定すると、調べものや自由なAI会話もフルで答えられるようになるよ！';
       }
 
-      async function queryAssistantBrain(userText) {
+      function buildCleanGeminiContents(priorMessages, currentUserText) {
+        const normalized = [];
+        (priorMessages || []).slice(-10).forEach(function (m) {
+          if (!m || !m.text || !String(m.text).trim()) return;
+          const role = m.role === 'assistant' ? 'model' : 'user';
+          // Gemini API requires the conversation to begin with a 'user' turn
+          if (normalized.length === 0 && role === 'model') return;
+          if (normalized.length > 0 && normalized[normalized.length - 1].role === role) {
+            normalized[normalized.length - 1].parts[0].text += '\n' + String(m.text).trim();
+          } else {
+            normalized.push({ role: role, parts: [{ text: String(m.text).trim() }] });
+          }
+        });
+
+        // Ensure strict alternation before appending current user turn
+        if (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+          normalized[normalized.length - 1].parts[0].text += '\n' + currentUserText;
+        } else {
+          normalized.push({ role: 'user', parts: [{ text: currentUserText }] });
+        }
+        return normalized;
+      }
+
+      function extractGeminiReplyText(json) {
+        const parts = json && json.candidates && json.candidates[0] &&
+          json.candidates[0].content && json.candidates[0].content.parts;
+        if (!Array.isArray(parts)) return '';
+        const nonThought = parts
+          .filter(function (p) { return p && !p.thought && typeof p.text === 'string'; })
+          .map(function (p) { return p.text; })
+          .join('')
+          .trim();
+        if (nonThought) return nonThought;
+        const anyText = parts
+          .filter(function (p) { return p && typeof p.text === 'string'; })
+          .map(function (p) { return p.text; })
+          .join('')
+          .trim();
+        return anyText;
+      }
+
+      async function discoverAvailableFlashModel(apiKey) {
+        try {
+          const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey));
+          if (!listRes.ok) return '';
+          const listJson = await listRes.json();
+          const models = (listJson && listJson.models) || [];
+          const candidates = models.filter(function (m) {
+            const methods = m.supportedGenerationMethods || [];
+            return m.name && methods.indexOf('generateContent') !== -1 &&
+              m.name.indexOf('embedding') === -1 && m.name.indexOf('imagen') === -1 &&
+              m.name.indexOf('veo') === -1 && m.name.indexOf('tts') === -1 &&
+              m.name.indexOf('audio') === -1;
+          });
+          const flash = candidates.find(function (m) { return m.name.indexOf('flash') !== -1; });
+          const chosen = flash || candidates[0];
+          return chosen ? String(chosen.name).replace(/^models\//, '') : '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      async function queryAssistantBrain(userText, priorHistory) {
         const localCheck = tryLocalActionOrReply(userText);
         if (localCheck.handled) {
           syncToCloudIfConfigured();
@@ -1026,7 +1088,7 @@
                 message: userText,
                 assistantName: state.assistantName,
                 personaPrompt: PERSONA_PROMPTS[state.persona] || PERSONA_PROMPTS.buddy,
-                history: state.messages.slice(-8),
+                history: (priorHistory || []).slice(-8),
                 memos: state.memos.filter(function (m) { return !m.done; })
               })
             });
@@ -1039,8 +1101,9 @@
           }
         }
 
-        // Priority 2: Direct Gemini API (https://generativelanguage.googleapis.com)
+        // Priority 2: Direct Gemini API with automatic latest-model fallback & discovery
         if (state.geminiApiKey && state.geminiApiKey.trim()) {
+          const cleanKey = state.geminiApiKey.replace(/\s+/g, '');
           try {
             const openMemosText = state.memos
               .filter(function (m) { return !m.done; })
@@ -1050,37 +1113,90 @@
             const sysText = (PERSONA_PROMPTS[state.persona] || PERSONA_PROMPTS.buddy) +
               '\nあなたの名前は「' + state.assistantName + '」です。返答は読み上げても聞きやすいよう2〜4文程度で簡潔に答えてください。\n現在のユーザーの未完了メモ:\n' + openMemosText;
 
-            const recentContents = state.messages.slice(-8).map(function (m) {
-              return {
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.text }]
-              };
-            });
-            recentContents.push({ role: 'user', parts: [{ text: userText }] });
+            const cleanContents = buildCleanGeminiContents(priorHistory, userText);
 
-            const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(state.geminiApiKey.trim());
-            const res = await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                system_instruction: { parts: [{ text: sysText }] },
-                contents: recentContents,
-                generationConfig: { temperature: 0.7, maxOutputTokens: 350 }
-              })
+            const modelQueue = [];
+            if (state.preferredModel) modelQueue.push(state.preferredModel);
+            ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'].forEach(function (m) {
+              if (modelQueue.indexOf(m) === -1) modelQueue.push(m);
             });
 
-            if (!res.ok) {
-              return 'Gemini APIへの接続でエラーが返ってきたよ（キーの設定を確認してみてね）。メモ追加やタイマーはそのまま使えるよ！';
+            let lastStatus = 0;
+            let lastErrMsg = '';
+
+            for (let i = 0; i < modelQueue.length; i++) {
+              const modelId = modelQueue[i];
+              const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+                encodeURIComponent(modelId) + ':generateContent?key=' + encodeURIComponent(cleanKey);
+
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  system_instruction: { parts: [{ text: sysText }] },
+                  contents: cleanContents,
+                  generationConfig: { temperature: 0.7, maxOutputTokens: 1200 }
+                })
+              });
+
+              if (res.ok) {
+                const json = await res.json();
+                const replyText = extractGeminiReplyText(json);
+                if (replyText) {
+                  if (state.preferredModel !== modelId) {
+                    state.preferredModel = modelId;
+                    saveState();
+                  }
+                  return sanitizeNoHeart(replyText);
+                }
+              } else {
+                lastStatus = res.status;
+                try {
+                  const errJson = await res.json();
+                  lastErrMsg = (errJson && errJson.error && errJson.error.message) || '';
+                } catch (e) {}
+
+                // Stop immediately if the API key itself is invalid
+                if (lastErrMsg.indexOf('API_KEY_INVALID') !== -1 || lastErrMsg.indexOf('API key not valid') !== -1) {
+                  return 'APIキーが正しく認識されなかったよ。「設定・同期」でキーの前後に余分な文字やコピー漏れがないか確認してみてね！';
+                }
+                if (res.status === 429) {
+                  continue;
+                }
+              }
             }
-            const json = await res.json();
-            const candidate = json && json.candidates && json.candidates[0] &&
-              json.candidates[0].content && json.candidates[0].content.parts &&
-              json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
-            if (candidate) {
-              return sanitizeNoHeart(candidate.trim());
+
+            // Dynamic model discovery fallback if hardcoded model IDs changed
+            const discovered = await discoverAvailableFlashModel(cleanKey);
+            if (discovered && modelQueue.indexOf(discovered) === -1) {
+              const dUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+                encodeURIComponent(discovered) + ':generateContent?key=' + encodeURIComponent(cleanKey);
+              const dRes = await fetch(dUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  system_instruction: { parts: [{ text: sysText }] },
+                  contents: cleanContents,
+                  generationConfig: { temperature: 0.7, maxOutputTokens: 1200 }
+                })
+              });
+              if (dRes.ok) {
+                const dJson = await dRes.json();
+                const dText = extractGeminiReplyText(dJson);
+                if (dText) {
+                  state.preferredModel = discovered;
+                  saveState();
+                  return sanitizeNoHeart(dText);
+                }
+              }
             }
+
+            if (lastStatus === 429) {
+              return 'いま無料枠の回数制限（レート制限）にかかっているみたい。30秒〜1分ほど待ってからもう一度話しかけてみてね！';
+            }
+            return 'Gemini APIからエラー（' + (lastStatus || '不明') + '）が返ってきたよ。詳細: ' + (lastErrMsg ? lastErrMsg.slice(0, 90) : 'キーまたはプロジェクトの有効状態を確認してね');
           } catch (err) {
-            return '通信に失敗しちゃった。電波やAPIキー設定を確認してみてね！';
+            return '通信に失敗しちゃった。電波状況を確認してからもう一度試してみてね！';
           }
         }
 
@@ -1092,10 +1208,11 @@
         const cleanUser = sanitizeNoHeart(rawText).trim();
         if (!cleanUser) return;
 
+        const priorHistory = state.messages.slice();
         appendMessage('user', cleanUser);
         setSquidVisualState('thinking');
 
-        const reply = await queryAssistantBrain(cleanUser);
+        const reply = await queryAssistantBrain(cleanUser, priorHistory);
         playSquidTone('reply');
         appendMessage('assistant', reply);
         setSquidVisualState('idle');
@@ -1778,7 +1895,7 @@
           state.persona = tempPersona;
           state.voicePitch = Number(document.getElementById('rangeVoicePitch').value) || 1.15;
           state.voiceRate = Number(document.getElementById('rangeVoiceRate').value) || 1.05;
-          state.geminiApiKey = document.getElementById('inputGeminiKey').value.trim();
+          state.geminiApiKey = document.getElementById('inputGeminiKey').value.replace(/\s+/g, '');
 
           const rawUrl = document.getElementById('inputSyncUrl').value.trim();
           if (rawUrl && rawUrl.indexOf('https://') !== 0) {
